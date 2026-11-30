@@ -4,7 +4,10 @@
 - Agrega comandos en español (/estado, /saldo, /ganancia...) que llaman a las mismas funciones; los comandos en
   inglés siguen funcionando.
 - Traduce los argumentos en español ("/estado tabla", "/cerrar todas", "/saldo completo").
-- Teclado de botones y menú de comandos de Telegram en español; /ayuda (y /help) en español.
+- Teclado de botones con emojis y menú de comandos de Telegram en español; /ayuda (y /help) en español.
+- /mercado (botón 🔎 Mercado): cómo está cada moneda frente a la regla de compra.
+- Los botones mandan texto ("📊 Estado") y también se puede escribir la palabra sola ("estado", "ganancia").
+  Por texto solo funcionan los comandos de CONSULTA; los que cambian algo (detener, cerrar...) necesitan la "/".
 Probado con Freqtrade 2026.10. Si una versión nueva cambia algo, aplicar() falla y el bot sigue en inglés.
 """
 import logging
@@ -27,6 +30,7 @@ COMANDOS = {
     "entradas": ("_enter_tag_performance", "Rendimiento por etiqueta de entrada"),
     "salidas": ("_exit_reason_performance", "Rendimiento por motivo de salida"),
     "contar": ("_count", "Operaciones abiertas vs el máximo permitido"),
+    "mercado": ("_mercado_es", "Cómo está cada moneda frente a la regla de compra"),
     "iniciar": ("_start", "Iniciar el trader"),
     "detener": ("_stop", "Detener el trader"),
     "pausa": ("_pause", "No abrir operaciones nuevas (las abiertas siguen)"),
@@ -48,18 +52,25 @@ COMANDOS = {
     "reiniciar": ("_reiniciar_es", "Reiniciar Freqtrade (/reiniciar confirmar)"),
 }
 # los que aparecen en el menú "/" de Telegram (no todos, para que no sea eterno)
-MENU = ["estado", "ganancia", "saldo", "diario", "operaciones", "rendimiento", "contar", "iniciar", "pausa",
+MENU = ["estado", "ganancia", "saldo", "mercado", "diario", "operaciones", "rendimiento", "contar", "iniciar", "pausa",
         "detener", "bloqueos", "lista_blanca", "registros", "salud", "actualizar", "reiniciar", "ayuda"]
 
 ARGUMENTOS = {"tabla": "table", "todas": "all", "todos": "all", "completo": "full", "ordenada": "sorted",
               "ordenado": "sorted", "solo_base": "baseonly", "larga": "long", "corta": "short",
               "neutral": "even", "ninguna": "none"}
 
+# botones de abajo: solo consultas (iniciar/detener quedan como comandos, para no tocarlos sin querer)
 TECLADO = [
-    ["/diario", "/ganancia", "/saldo"],
-    ["/estado", "/estado tabla", "/rendimiento"],
-    ["/contar", "/iniciar", "/detener", "/ayuda"],
+    ["📊 Estado", "💰 Ganancia", "💵 Saldo"],
+    ["🔎 Mercado", "📅 Diario", "📋 Operaciones"],
+    ["📈 Rendimiento", "🩺 Salud", "❓ Ayuda"],
 ]
+# palabras que se aceptan sin "/" (botones o escritas): SOLO consultas, nada que cambie el bot
+POR_TEXTO = {"estado", "ganancia", "saldo", "mercado", "diario", "semanal", "mensual", "operaciones",
+             "rendimiento", "estadisticas", "contar", "salud", "ayuda", "bloqueos", "lista_blanca"}
+SINONIMOS = {"ganancias": "ganancia", "balance": "saldo", "status": "estado", "monedas": "mercado",
+             "precios": "mercado", "menu": "ayuda", "botones": "ayuda", "help": "ayuda", "dia": "diario",
+             "hoy": "diario", "semana": "semanal", "mes": "mensual", "historial": "operaciones"}
 
 AYUDA = (
     "_Control del bot_\n"
@@ -81,6 +92,7 @@ AYUDA = (
     "*/saldo:* `Saldo que maneja el bot (/saldo completo: toda la cuenta)`\n"
     "*/registros [n]:* `Últimas líneas del registro (10 por defecto)`\n"
     "*/contar:* `Operaciones abiertas contra el máximo permitido`\n"
+    "*/mercado:* `Cómo está cada moneda frente a la regla de compra`\n"
     "*/salud:* `Última vez que el bot procesó`\n"
     "\n_Estadísticas_\n"
     "------------\n"
@@ -103,7 +115,8 @@ AYUDA = (
     "*/actualizar confirmar:* `La baja, la prueba, guarda la actual y reinicia`\n"
     "*/revertir confirmar:* `Vuelve a la versión anterior y reinicia`\n"
     "*/reiniciar confirmar:* `Reinicia Freqtrade`\n"
-    "\n`Los comandos en inglés (/status, /profit, /balance...) también funcionan.`"
+    "\n`Los botones de abajo y las palabras solas (estado, ganancia, saldo, mercado...) también funcionan. "
+    "Los que cambian algo (detener, cerrar...) van siempre con /. Los comandos en inglés también funcionan.`"
 )
 
 
@@ -120,10 +133,11 @@ def aplicar():
     from freqtrade.rpc import telegram as tg
     from telegram import BotCommand
     from telegram.constants import ParseMode
-    from telegram.ext import CommandHandler
+    from telegram.ext import CommandHandler, MessageHandler, filters
 
     T = tg.Telegram
     _agregar_mantenimiento(T, tg, ParseMode)
+    _agregar_mercado_y_texto(T, tg, ParseMode)
     faltan = [m for m, _ in COMANDOS.values() if not hasattr(T, m)]
     for m in ("_send_msg", "_update_msg", "_init_telegram_app", "_init_keyboard"):
         if not hasattr(T, m):
@@ -159,6 +173,7 @@ def aplicar():
         app = crear_app(self)
         for es, (metodo, _) in COMANDOS.items():
             app.add_handler(CommandHandler(es, _con_argumentos(getattr(self, metodo))))
+        app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, self._texto_es))    # botones y palabras
         log.info("Comandos en español: %s", ", ".join("/" + c for c in COMANDOS))
         return app
 
@@ -244,3 +259,92 @@ def _agregar_mantenimiento(T, tg, ParseMode):
     T._actualizar_es = _actualizar_es
     T._revertir_es = _revertir_es
     T._reiniciar_es = _reiniciar_es
+
+
+def _normalizar(texto):
+    """'📊 Estadísticas ' -> 'estadisticas'."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode().lower()
+    return "_".join("".join(c if c.isalnum() or c in " _" else " " for c in t).split())
+
+
+def comando_de_texto(texto):
+    """Comando en español para un botón o palabra suelta, o None. Solo consultas (POR_TEXTO)."""
+    t = _normalizar(texto)
+    t = SINONIMOS.get(t, t)
+    return t if t in POR_TEXTO else None
+
+
+def _num(x, dec=2):
+    t = f"{abs(x):,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    return ("-" if x < 0 and t.strip("0,.") else "") + t
+
+
+def _pct(x):
+    return ("+" if x >= 0 else "") + _num(x * 100, 1) + "%"
+
+
+def texto_mercado(bot):
+    """Cómo está cada moneda frente a la regla de compra, con la última vela cerrada que analizó el bot."""
+    estrategia = bot.strategy
+    tf = estrategia.timeframe
+    rapida, filtro = getattr(estrategia, "media_rapida", None), getattr(estrategia, "media_filtro", None)
+    lineas, fecha = [], None
+    for par in bot.active_pair_whitelist:
+        df, _ = bot.dataprovider.get_analyzed_dataframe(par, tf)
+        nombre = par.split("/")[0]
+        if df is None or not len(df):
+            lineas.append(f"⏳ *{nombre}*: todavía sin analizar")
+            continue
+        u = df.iloc[-1]
+        fecha = u.get("date", fecha)
+        compra = int(u.get("enter_long", 0) or 0) == 1
+        precio = float(u["close"])
+        linea = f"{'✅' if compra else '❌'} *{nombre}* {_num(precio, 2 if precio >= 100 else 4)}"
+        mr, mf = u.get("media_rapida"), u.get("media_filtro")
+        if rapida and filtro and mr and mf and mr == mr and mf == mf:          # (x == x) descarta NaN
+            mr, mf = float(mr), float(mf)
+            linea += (f"\n      precio vs media {rapida}: {_pct(precio / mr - 1)} · "
+                      f"media {rapida} vs {filtro}: {_pct(mr / mf - 1)}")
+        lineas.append(linea)
+    cab = "🔎 *Mercado*"
+    if fecha is not None:
+        try:
+            cab += f" (vela del {fecha:%d/%m})"
+        except Exception:                                            # noqa: BLE001
+            pass
+    regla = (f"Compra si: precio arriba de la media de {rapida} días y media de {rapida} arriba de la de {filtro}.\n"
+             if rapida and filtro else "")
+    pie = "\n✅ = cumple la regla de compra · ❌ = no la cumple."
+    if rapida and filtro:
+        pie += " Negativo = debajo de la media."
+    if tf == "1d":
+        pie += "\nRevisa al cierre de cada día: 21:00 de Argentina."
+    return cab + "\n" + regla + "\n" + "\n".join(lineas or ["Sin monedas en la lista."]) + "\n" + pie
+
+
+def _agregar_mercado_y_texto(T, tg, ParseMode):
+    """/mercado y el manejo de botones/palabras sin '/'."""
+    @tg.authorized_only
+    async def _mercado_es(self, update, context):
+        try:
+            texto = texto_mercado(self._rpc._freqtrade)
+        except Exception as e:                                       # noqa: BLE001
+            texto = f"⚠️ No pude armar el resumen del mercado: `{str(e)[:150]}`"
+        await self._send_msg(texto, parse_mode=ParseMode.MARKDOWN)
+
+    @tg.authorized_only
+    async def _texto_es(self, update, context):
+        if not update.message or not update.message.text:
+            return
+        cmd = comando_de_texto(update.message.text)
+        if not cmd:
+            await self._send_msg("🤔 No entendí. Usá los botones de abajo o /ayuda.\n"
+                                 "_Lo que cambia el bot (detener, cerrar...) va con el comando con /._",
+                                 parse_mode=ParseMode.MARKDOWN)
+            return
+        context.args = []
+        await getattr(self, COMANDOS[cmd][0])(update, context)
+
+    T._mercado_es = _mercado_es
+    T._texto_es = _texto_es

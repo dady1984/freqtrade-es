@@ -31,7 +31,9 @@ from unittest.mock import patch
 with patch.object(m.Application, "builder") as b:
     b.return_value.token.return_value.build.return_value = App()
     app = Telegram._init_telegram_app(t)
-print("comandos ES registrados:", len(app.handlers), sorted(list(h.commands)[0] for h in app.handlers)[:6], "...")
+print("comandos ES registrados:", sum(hasattr(h, "commands") for h in app.handlers),
+      sorted(list(h.commands)[0] for h in app.handlers if hasattr(h, "commands"))[:6], "...")
+assert any(type(h).__name__ == "MessageHandler" for h in app.handlers), "falta el manejo de botones"
 t._app = app
 
 async def main():
@@ -65,6 +67,40 @@ async def main():
     w = parche._con_argumentos(fake); ctx = types.SimpleNamespace(args=["tabla"]); await w(upd, ctx); print("args traducidos:", llamado)
 asyncio.run(main())
 for e in enviados: print("────\n" + e)
+
+# botones y palabras sueltas: solo consultas
+for txt, esperado in [("📊 Estado", "estado"), ("💰 Ganancia", "ganancia"), ("🔎 Mercado", "mercado"),
+                      ("  Estadísticas ", "estadisticas"), ("ganancias", "ganancia"), ("❓ Ayuda", "ayuda"),
+                      ("detener", None), ("/detener", None), ("cerrar todas", None), ("hola", None)]:
+    assert parche.comando_de_texto(txt) == esperado, (txt, parche.comando_de_texto(txt))
+for fila in parche.TECLADO:
+    for boton in fila:
+        assert parche.comando_de_texto(boton), f"botón sin comando: {boton}"
+llamados = []
+async def _boton():
+    t._status = lambda u, c: llamados.append(("estado", c.args)) or asyncio.sleep(0)
+    u2 = MagicMock(); u2.effective_chat.id = 1; u2.effective_user.id = 1; u2.message.text = "📊 Estado"
+    await Telegram._texto_es(t, u2, types.SimpleNamespace(args=None))
+    u2.message.text = "detener"
+    await Telegram._texto_es(t, u2, types.SimpleNamespace(args=None))
+enviados.clear(); asyncio.run(_boton())
+assert llamados == [("estado", [])], llamados
+assert enviados and "No entendí" in enviados[-1], enviados
+print("botones OK:", llamados, "| 'detener' sin / ->", enviados[-1].splitlines()[0])
+
+# /mercado con datos de ejemplo
+import pandas as pd
+bot_m = MagicMock()
+bot_m.strategy.timeframe = "1d"; bot_m.strategy.media_rapida = 20; bot_m.strategy.media_filtro = 50
+bot_m.active_pair_whitelist = ["BTC/USDT", "XRP/USDT"]
+fecha_m = datetime(2026, 11, 29, tzinfo=timezone.utc)
+bot_m.dataprovider.get_analyzed_dataframe.side_effect = lambda par, tf: (pd.DataFrame([
+    {"date": fecha_m, "close": 60013.02, "media_rapida": 63692.87, "media_filtro": 73420.03, "enter_long": 0}
+    if par == "BTC/USDT" else
+    {"date": fecha_m, "close": 1.05, "media_rapida": 1.0, "media_filtro": 0.95, "enter_long": 1}]), fecha_m)
+mercado = parche.texto_mercado(bot_m)
+print("────\n" + mercado)
+assert "-5,8%" in mercado and "-13,2%" in mercado and "✅ *XRP*" in mercado and "vela del 29/11" in mercado, mercado
 
 # estoy vivo: el enganche y el mensaje diario (sin mandar nada)
 import salud, pandas as pd

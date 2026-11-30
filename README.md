@@ -13,7 +13,7 @@ Probado con Freqtrade 2026.10.
 
 ## Archivos
 - `espanol/traduccion.py`: diccionario de etiquetas, frases y valores. Para traducir algo más, se agrega acá.
-- `espanol/parche.py`: engancha la traducción, los comandos, el teclado y la ayuda.
+- `espanol/parche.py`: engancha la traducción, los comandos, los botones (y palabras sin "/"), /mercado y la ayuda.
 - `espanol/iniciar.py`: arranca Freqtrade con el parche.
 - `estrategias/TendenciaDiaria.py`: seguir la tendencia larga en velas diarias (variantes Rapida 20/50, Intermedia 30/100, Clasica 50/200).
 - `estrategias/TendenciaRSI.py`: estrategia propia (compra retrocesos dentro de una tendencia alcista, 1h).
