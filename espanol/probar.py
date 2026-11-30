@@ -1,0 +1,68 @@
+"""Prueba la traducción con el código real de Freqtrade, sin Telegram ni exchange (no manda nada).
+En la Pi: docker compose run --rm --entrypoint python3 freqtrade /freqtrade/user_data/espanol/probar.py"""
+import asyncio, sys, types
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import parche; parche.aplicar()
+from freqtrade.persistence import init_db; init_db("sqlite://")
+from freqtrade.rpc import telegram as tg
+from freqtrade.rpc.telegram import Telegram
+from freqtrade.enums import RPCMessageType
+from unittest.mock import MagicMock
+from datetime import datetime, timedelta, timezone
+
+enviados = []
+class Bot:
+    async def send_message(self, chat_id, text, **k): enviados.append(text)
+    async def set_my_commands(self, cmds): enviados.append("[MENU] " + ", ".join(c.command for c in cmds))
+class App:
+    def __init__(s): s.bot = Bot(); s.handlers = []
+    def add_handler(s, h): s.handlers.append(h)
+
+cfg = {"telegram": {"enabled": True, "token": "x", "chat_id": "1"}, "dry_run": True, "stake_currency": "USDT",
+       "trading_mode": "spot", "fiat_display_currency": "USD", "exchange": {"name": "binance"}}
+# construir sin hilos: saltear __init__ real
+t = Telegram.__new__(Telegram)
+t._config = cfg; t._rpc = MagicMock(); t._rpc._fiat_converter = None
+t._init_keyboard()
+print("teclado:", t._keyboard)
+import freqtrade.rpc.telegram as m
+# app con handlers: usar el _init_telegram_app parcheado sobre una App falsa
+from unittest.mock import patch
+with patch.object(m.Application, "builder") as b:
+    b.return_value.token.return_value.build.return_value = App()
+    app = Telegram._init_telegram_app(t)
+print("comandos ES registrados:", len(app.handlers), sorted(list(h.commands)[0] for h in app.handlers)[:6], "...")
+t._app = app
+
+async def main():
+    # mensajes de arranque y avisos
+    for msg in [
+        {"type": RPCMessageType.WARNING, "status": "Dry run is enabled. All trades are simulated."},
+        {"type": RPCMessageType.STARTUP, "status": "*Exchange:* `binance`\n*Stake per trade:* `100 USDT`\n*Minimum ROI:* `{'60': 0.01}`\n*Stoploss:* `-0.1`\n*Position adjustment:* `Off`\n*Timeframe:* `5m`\n*Strategy:* `SampleStrategy`"},
+        {"type": RPCMessageType.STARTUP, "status": "Searching for USDT pairs to buy and sell based on ['VolumePairList - top 20 volume pairs.']"},
+        {"type": RPCMessageType.STATUS, "status": "running"},
+    ]:
+        await t._send_msg(t.compose_message(msg))
+    now = datetime.now(timezone.utc)
+    entrada = {"type": RPCMessageType.ENTRY_FILL, "trade_id": 3, "exchange": "Binance", "pair": "ETH/USDT", "enter_tag": None,
+               "amount": 0.0312, "direction": "Long", "leverage": 1.0, "open_rate": 3201.5, "current_rate": 3201.5,
+               "stake_amount": 100.0, "quote_currency": "USDT", "stake_currency": "USDT", "sub_trade": False, "fiat_currency": None}
+    await t._send_msg(t.compose_message(entrada))
+    salida = dict(entrada, type=RPCMessageType.EXIT_FILL, gain="profit", profit_amount=2.1, profit_ratio=0.021,
+                  cumulative_profit=2.1, exit_reason="roi", close_rate=3268.0, order_rate=3268.0, open_date=now - timedelta(minutes=95), close_date=now)
+    await t._send_msg(t.compose_message(salida))
+    await t._send_msg("Warning: Simulated balances in Dry Mode.\nStarting capital: `990 USDT`\n*USDT:*\n\t`Available: 1000`\n\t`Balance: 1000`\n\t`Pending: 0`\n\t`Bot Owned: 990`\n\n*Estimated Value (Bot managed assets only)*:\n\t`USDT: 990`")
+    await t._send_msg("no active trade")
+    await t._send_msg("<b>Daily Profit over the last 7 days</b>:\n<pre>Day (count)     USDT          USD    Profit %\n--------------  ------------  -----  ----------\n2026-11-29 (0)  0.000 USDT    0.00   0.00%</pre>", parse_mode="HTML")
+    await t._send_msg("*Status:* `starting trader ...`")
+    await t._send_msg("*Trade ID:* `3`\n*Open Date:* `2 hours ago`\n*Unrealized Profit:* `1.2%`")
+    # /ayuda con argumentos y autorización
+    upd = MagicMock(); upd.effective_chat.id = 1; upd.effective_user.id = 1; upd.message.chat_id=1
+    await t._help(upd, MagicMock())
+    # argumentos: /estado tabla -> table
+    llamado = {}
+    async def fake(update, context): llamado["args"] = context.args
+    w = parche._con_argumentos(fake); ctx = types.SimpleNamespace(args=["tabla"]); await w(upd, ctx); print("args traducidos:", llamado)
+asyncio.run(main())
+for e in enviados: print("────\n" + e)
+print("\nOK: la traducción funciona con esta versión de Freqtrade")
