@@ -15,6 +15,7 @@ Probado con Freqtrade 2026.10.
 - `espanol/traduccion.py`: diccionario de etiquetas, frases y valores. Para traducir algo más, se agrega acá.
 - `espanol/parche.py`: engancha la traducción, los comandos, el teclado y la ayuda.
 - `espanol/iniciar.py`: arranca Freqtrade con el parche.
+- `espanol/mantenimiento.py`: /actualizar, /revertir y /reiniciar.
 - `espanol/probar.py`: prueba con el código real de Freqtrade, sin Telegram ni exchange.
 
 ## Instalación (Pi, carpeta ~/trading)
@@ -25,6 +26,14 @@ Probado con Freqtrade 2026.10.
 4. Aplicar: `docker compose up -d` y mirar `docker compose logs --tail 20 freqtrade`
    (tiene que decir `[espanol] Telegram en español activado`).
 
-Actualizar la traducción: `git -C ~/trading/user_data/freqtrade-es pull && cd ~/trading && docker compose restart`
+## Actualizar desde Telegram
+- `/actualizar`: muestra si hay una versión nueva en GitHub y qué cambió.
+- `/actualizar confirmar`: la baja, la prueba con `probar.py`, guarda la actual en `.anterior/` y reinicia.
+- `/revertir confirmar`: vuelve a la versión anterior y reinicia.
+- `/reiniciar confirmar`: reinicia Freqtrade (se apaga ordenadamente y Docker lo levanta solo).
+
+Solo se actualiza lo nuestro (`espanol/`, `estrategias/`); `config.json`, la base de datos y la imagen de Freqtrade no
+se tocan. Una vez que usás `/actualizar`, no hagas `git pull` en la Pi (los archivos ya no coinciden con git);
+si alguna vez hace falta: `git -C ~/trading/user_data/freqtrade-es fetch && git -C ~/trading/user_data/freqtrade-es reset --hard origin/main`.
 
 Para volver al inglés: borrar la línea `entrypoint` y `docker compose up -d`.

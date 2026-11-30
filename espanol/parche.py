@@ -43,10 +43,13 @@ COMANDOS = {
     "config": ("_show_config", "Configuración en uso"),
     "recargar": ("_reload_config", "Recargar la configuración"),
     "ayuda": ("_help", "Esta ayuda"),
+    "actualizar": ("_actualizar_es", "Ver si hay versión nueva (/actualizar confirmar para instalarla)"),
+    "revertir": ("_revertir_es", "Volver a la versión anterior (/revertir confirmar)"),
+    "reiniciar": ("_reiniciar_es", "Reiniciar Freqtrade (/reiniciar confirmar)"),
 }
 # los que aparecen en el menú "/" de Telegram (no todos, para que no sea eterno)
 MENU = ["estado", "ganancia", "saldo", "diario", "operaciones", "rendimiento", "contar", "iniciar", "pausa",
-        "detener", "bloqueos", "lista_blanca", "registros", "salud", "ayuda"]
+        "detener", "bloqueos", "lista_blanca", "registros", "salud", "actualizar", "reiniciar", "ayuda"]
 
 ARGUMENTOS = {"tabla": "table", "todas": "all", "todos": "all", "completo": "full", "ordenada": "sorted",
               "ordenado": "sorted", "solo_base": "baseonly", "larga": "long", "corta": "short",
@@ -94,6 +97,12 @@ AYUDA = (
     "*/salidas [par]:* `Rendimiento por motivo de salida`\n"
     "*/ayuda:* `Esta ayuda`\n"
     "*/version:* `Versión de Freqtrade`\n"
+    "\n_Mantenimiento_\n"
+    "------------\n"
+    "*/actualizar:* `Muestra si hay una versión nueva de la traducción y las estrategias`\n"
+    "*/actualizar confirmar:* `La baja, la prueba, guarda la actual y reinicia`\n"
+    "*/revertir confirmar:* `Vuelve a la versión anterior y reinicia`\n"
+    "*/reiniciar confirmar:* `Reinicia Freqtrade`\n"
     "\n`Los comandos en inglés (/status, /profit, /balance...) también funcionan.`"
 )
 
@@ -114,6 +123,7 @@ def aplicar():
     from telegram.ext import CommandHandler
 
     T = tg.Telegram
+    _agregar_mantenimiento(T, tg, ParseMode)
     faltan = [m for m, _ in COMANDOS.values() if not hasattr(T, m)]
     for m in ("_send_msg", "_update_msg", "_init_telegram_app", "_init_keyboard"):
         if not hasattr(T, m):
@@ -166,3 +176,71 @@ def aplicar():
     T._init_telegram_app = _init_telegram_app
     T._init_keyboard = _init_keyboard
     T._help = _help
+
+
+def _agregar_mantenimiento(T, tg, ParseMode):
+    """Agrega /actualizar, /revertir y /reiniciar (con 'confirmar') como métodos de Telegram."""
+    import asyncio
+
+    import mantenimiento as mt
+
+    def _confirma(context):
+        return bool(context.args) and context.args[0].lower() in ("confirmar", "si", "sí", "confirm")
+
+    async def responder(self, texto):
+        await self._send_msg(texto, parse_mode=ParseMode.MARKDOWN)
+
+    @tg.authorized_only
+    async def _actualizar_es(self, update, context):
+        try:
+            sha, mensaje, fecha = await asyncio.to_thread(mt.ultima_version)
+        except Exception as e:                                       # noqa: BLE001
+            await responder(self, f"⚠️ No pude consultar GitHub: `{str(e)[:200]}`")
+            return
+        actual = mt.version_instalada()
+        if sha == actual:
+            await responder(self, f"✅ Ya tenés la última versión (`{sha[:7]}`).")
+            return
+        if not _confirma(context):
+            await responder(self, f"🔄 Hay una versión nueva en GitHub\n*Actual:* `{actual[:7] or 'desconocida'}`\n"
+                                  f"*Nueva:* `{sha[:7]}` ({fecha})\n*Cambio:* {mensaje}\n\n"
+                                  "Para instalarla mandá `/actualizar confirmar`. Antes de instalar la pruebo; "
+                                  "si algo falla, sigo con la actual.")
+            return
+        await responder(self, "⬇️ Bajando y probando la versión nueva...")
+        try:
+            ok, detalle = await asyncio.to_thread(mt.actualizar, sha)
+        except Exception as e:                                       # noqa: BLE001
+            ok, detalle = False, str(e)[:200]
+        if not ok:
+            await responder(self, f"⚠️ No actualicé: `{detalle}`. Sigo con la versión actual.")
+            return
+        await responder(self, f"✅ Actualizado a `{sha[:7]}`. Guardé la anterior (`/revertir confirmar` para volver). "
+                              "Reiniciando: vuelvo en un minuto.")
+        mt.reiniciar()
+
+    @tg.authorized_only
+    async def _revertir_es(self, update, context):
+        if not _confirma(context):
+            await responder(self, "↩️ Esto vuelve a la versión anterior de la traducción y las estrategias, y reinicia.\n"
+                                  "Para hacerlo mandá `/revertir confirmar`.")
+            return
+        ok, detalle = await asyncio.to_thread(mt.revertir)
+        if not ok:
+            await responder(self, f"⚠️ No pude revertir: `{detalle}`.")
+            return
+        await responder(self, "✅ Volví a la versión anterior. Reiniciando: vuelvo en un minuto.")
+        mt.reiniciar()
+
+    @tg.authorized_only
+    async def _reiniciar_es(self, update, context):
+        if not _confirma(context):
+            await responder(self, "🔁 Esto reinicia Freqtrade (las operaciones abiertas quedan guardadas).\n"
+                                  "Para hacerlo mandá `/reiniciar confirmar`.")
+            return
+        await responder(self, "🔁 Reiniciando: vuelvo en un minuto.")
+        mt.reiniciar()
+
+    T._actualizar_es = _actualizar_es
+    T._revertir_es = _revertir_es
+    T._reiniciar_es = _reiniciar_es
