@@ -20,7 +20,7 @@ def main():
     try:
         import salud
         salud.aplicar()
-        print("[espanol] Estoy vivo activado (latido diario 21:15 y healthchecks si está configurado)", flush=True)
+        print("[espanol] Estoy vivo activado (healthchecks si está configurado)", flush=True)
     except Exception as e:                                           # noqa: BLE001
         print(f"[espanol] No pude activar el estoy vivo: {e}", flush=True)
     from freqtrade.main import main as freqtrade_main

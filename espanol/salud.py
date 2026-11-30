@@ -6,9 +6,9 @@
    Se activa poniendo la dirección del chequeo en  ~/trading/user_data/healthcheck_url.txt
    (se lee en cada aviso: no hace falta reiniciar). Sin ese archivo, queda desactivado.
 
-2. Diario por Telegram: a las 21:15 (Argentina), después del cierre de la vela diaria, "🩺 Sigo vivo"
-   con qué monedas cumplen la regla de compra, operaciones abiertas y ganancia cerrada.
-   Se desactiva creando el archivo  ~/trading/user_data/sin_latido_diario  (vacío).
+2. Opcional, APAGADO por defecto: "🩺 Sigo vivo" diario por Telegram a las 21:15 (Argentina), con qué monedas
+   cumplen la regla de compra, operaciones abiertas y ganancia cerrada.
+   Se prende creando el archivo  ~/trading/user_data/latido_diario  (vacío); se apaga borrándolo.
 
 Solo lee: no compra, no vende y no cambia nada del bot.
 """
@@ -22,7 +22,7 @@ from datetime import datetime, timedelta, timezone
 
 USER_DATA = "/freqtrade/user_data"
 ARCHIVO_URL = os.path.join(USER_DATA, "healthcheck_url.txt")
-ARCHIVO_SIN_LATIDO = os.path.join(USER_DATA, "sin_latido_diario")
+ARCHIVO_CON_LATIDO = os.path.join(USER_DATA, "latido_diario")
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # .../freqtrade-es
 ARCHIVO_ULTIMO = os.path.join(BASE, ".ultimo_latido")
 ARGENTINA = timezone(timedelta(hours=-3))                                 # sin horario de verano
@@ -156,7 +156,7 @@ def _quizas_latido(bot):
     if (ahora.hour, ahora.minute) < HORA_LATIDO or _estado.get("hoy") == hoy:
         return
     _estado["hoy"] = hoy                                            # no volver a mirar los archivos hasta mañana
-    if os.path.exists(ARCHIVO_SIN_LATIDO) or _ya_mando_hoy(hoy):
+    if not os.path.exists(ARCHIVO_CON_LATIDO) or _ya_mando_hoy(hoy):
         return
     _marcar_hoy(hoy)
     texto = mensaje_latido(bot, ahora)
@@ -165,7 +165,7 @@ def _quizas_latido(bot):
 
 # ---------------------------------------------------------------- enganche
 def aplicar():
-    """Envuelve FreqtradeBot.process: después de cada vuelta, marca 'vivo' y, a la hora, manda el latido."""
+    """Envuelve FreqtradeBot.process: después de cada vuelta, marca 'vivo' (y, si está prendido, el latido diario)."""
     from freqtrade.freqtradebot import FreqtradeBot
     original = FreqtradeBot.process
     if getattr(original, "_salud_es", False):
