@@ -77,7 +77,7 @@ def _config(args):
             "moneda": cfg.get("stake_currency", "USDT"), "estrategia_cfg": cfg.get("strategy", ""),
             "ruta_estrategias": cfg.get("strategy_path", ""),
             "pares": ex.get("pair_whitelist", []), "lista_negra": ex.get("pair_blacklist", []),
-            "db": cfg.get("db_url", "")}
+            "db": cfg.get("db_url", ""), "fee": cfg.get("fee")}
 
 
 def _parametros(nombre, rutas):
@@ -156,6 +156,15 @@ def main():
                 "compraria_hoy": precio > mr and mr > mf})
         mercado.append(fila)
 
+    # comisión: la misma que usa Freqtrade en la simulación (config "fee" o, si no está, la de Binance para el par)
+    comision = cfg["fee"]
+    if comision is None and pares:
+        try:
+            ex.load_markets()
+            comision = ex.market(pares[0]).get("taker")
+        except Exception:                                           # noqa: BLE001
+            comision = None
+
     ops = _operaciones(db_url)
     resumen = {"base_de_datos_encontrada": ops is not None}
     if ops is not None:
@@ -172,6 +181,7 @@ def main():
             lista_abiertas.append({"id": o["id"], "moneda": o["pair"], "desde": str(o.get("open_date"))[:10],
                                    "precio_compra": _precio(o["open_rate"]),
                                    "ganancia_aprox": _pct(g) if g is not None else "-"})
+        comisiones = sum((o.get("fee_open_cost") or 0) + (o.get("fee_close_cost") or 0) for o in ops)
         cerradas_sem = [o for o in cerradas if _fecha(o.get("close_date")) and _fecha(o["close_date"]) >= hace7]
         resumen.update({
             "operaciones_totales": len(ops), "abiertas_ahora": len(abiertas),
@@ -182,6 +192,7 @@ def main():
                                      for o in cerradas_sem],
             "detalle_abiertas": lista_abiertas,
             "ganancia_cerradas_usdt": _num(ganancia_total, 2, True),
+            "comisiones_pagadas_usdt": _num(comisiones, 2),
             "ganancia_abiertas_aprox_usdt": _num(sin_realizar, 2, True),
             "saldo_inicial_simulado": _num(cfg["billetera"], 2),
             "saldo_aprox_hoy": _num(cfg["billetera"] + ganancia_total + sin_realizar, 2),
@@ -194,6 +205,8 @@ def main():
         "regla_de_compra": (f"precio arriba de la media de {rapida} días y media de {rapida} arriba de la de {filtro}"
                             if rapida and filtro else ""),
         "regla_de_venta": (f"cierre debajo de la media de {rapida} días" if rapida else ""),
+        "comision_binance": (f"{_num(comision * 100, 2)}% al comprar y {_num(comision * 100, 2)}% al vender, "
+                             "ya descontada de los resultados" if comision else "desconocida"),
         "monedas": pares, "mercado": mercado, "bot": resumen}, ensure_ascii=False, indent=1))
 
 

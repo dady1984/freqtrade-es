@@ -35,6 +35,7 @@ Recibís datos en JSON. Escribí un informe de 150 a 300 palabras, en texto plan
 (sin Markdown, sin asteriscos, sin tablas; podés usar guiones para listas y algún emoji para los títulos):
 1. Qué hizo el bot esta semana: operaciones abiertas y cerradas, y el resultado acumulado de la simulación.
    Si no operó, decilo y explicá por qué con la regla de compra.
+   Mencioná en una frase la comisión de Binance y, si hubo operaciones, cuánto se pagó en comisiones.
 2. Cómo está cada moneda frente a la regla de compra: cuánto le falta (con los porcentajes de los datos).
 3. Una o dos frases sobre qué tendría que pasar para que vuelva a comprar o vender.
 Reglas:
@@ -123,6 +124,7 @@ def resumen_por_codigo(d):
     lineas = [f"📊 Informe semanal del bot de trading ({d['fecha']})",
               "Modo: " + ("simulación (plata ficticia)" if d.get("simulacion") else "⚠️ PLATA REAL"),
               f"Estrategia: {d.get('estrategia')} ({d.get('temporalidad')})"]
+    lineas.append(f"Comisión de Binance: {d.get('comision_binance')}")
     if d.get("regla_de_compra"):
         lineas.append(f"Compra si: {d['regla_de_compra']}. Vende si: {d.get('regla_de_venta')}.")
     b = d.get("bot", {})
@@ -134,6 +136,7 @@ def resumen_por_codigo(d):
             lineas.append(f"  · {o['moneda']}: {o['resultado']} ({o['resultado_usdt']} USDT, {o['motivo']})")
         for o in b["detalle_abiertas"]:
             lineas.append(f"  · Abierta {o['moneda']} desde {o['desde']}: {o['ganancia_aprox']} aprox.")
+        lineas.append(f"- Comisiones pagadas: {b['comisiones_pagadas_usdt']} USDT")
         lineas.append(f"- Saldo simulado: {b['saldo_aprox_hoy']} USDT (empezó con {b['saldo_inicial_simulado']}, "
                       f"{b['resultado_total_aprox']})")
     lineas += ["", "🪙 Las monedas"]
