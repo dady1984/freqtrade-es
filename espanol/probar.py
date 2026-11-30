@@ -95,7 +95,8 @@ bot_m.strategy.timeframe = "1d"; bot_m.strategy.media_rapida = 20; bot_m.strateg
 bot_m.active_pair_whitelist = ["BTC/USDT", "XRP/USDT"]
 fecha_m = datetime(2026, 11, 29, tzinfo=timezone.utc)
 bot_m.dataprovider.get_analyzed_dataframe.side_effect = lambda par, tf: (pd.DataFrame([
-    {"date": fecha_m, "close": 60013.02, "media_rapida": 63692.87, "media_filtro": 73420.03, "enter_long": 0}
+    {"date": fecha_m, "close": 60013.02, "media_rapida": 63692.87, "media_filtro": 73420.03,
+     "enter_long": float("nan")}                                    # sin señal = NaN, como en el bot real
     if par == "BTC/USDT" else
     {"date": fecha_m, "close": 1.05, "media_rapida": 1.0, "media_filtro": 0.95, "enter_long": 1}]), fecha_m)
 mercado = parche.texto_mercado(bot_m)
@@ -111,7 +112,7 @@ falso = MagicMock()
 falso.active_pair_whitelist = ["BTC/USDT", "SOL/USDT"]
 falso.strategy.timeframe = "1d"
 falso.dataprovider.get_analyzed_dataframe.side_effect = lambda par, tf: (
-    pd.DataFrame({"enter_long": [0, 1 if par == "SOL/USDT" else 0]}), now_)
+    pd.DataFrame({"enter_long": [float("nan"), 1 if par == "SOL/USDT" else float("nan")]}), now_)
 falso.config = {"dry_run": True, "stake_currency": "USDT"}
 now_ = datetime.now(timezone.utc)
 latido = salud.mensaje_latido(falso, datetime.now(salud.ARGENTINA))

@@ -275,6 +275,14 @@ def comando_de_texto(texto):
     return t if t in POR_TEXTO else None
 
 
+def _es_uno(valor):
+    """True si la señal vale 1. Las velas sin señal quedan vacías (NaN), y NaN no se puede pasar a entero."""
+    try:
+        return float(valor) == 1.0
+    except (TypeError, ValueError):
+        return False
+
+
 def _num(x, dec=2):
     t = f"{abs(x):,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return ("-" if x < 0 and t.strip("0,.") else "") + t
@@ -298,7 +306,7 @@ def texto_mercado(bot):
             continue
         u = df.iloc[-1]
         fecha = u.get("date", fecha)
-        compra = int(u.get("enter_long", 0) or 0) == 1
+        compra = _es_uno(u.get("enter_long"))
         precio = float(u["close"])
         linea = f"{'✅' if compra else '❌'} *{nombre}* {_num(precio, 2 if precio >= 100 else 4)}"
         mr, mf = u.get("media_rapida"), u.get("media_filtro")

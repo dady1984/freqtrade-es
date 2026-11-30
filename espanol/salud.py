@@ -52,6 +52,13 @@ def _num(x, dec=2):
     return ("-" if x < 0 and t.strip("0,.") else "") + t
 
 
+def _es_uno(valor):
+    try:
+        return float(valor) == 1.0                                  # NaN (vela sin señal) -> False
+    except (TypeError, ValueError):
+        return False
+
+
 def _version():
     try:
         with open(os.path.join(BASE, ".version_instalada"), encoding="utf-8") as f:
@@ -113,7 +120,7 @@ def mensaje_latido(bot, ahora):
         cumplen = []
         for par in pares:
             df, _ = bot.dataprovider.get_analyzed_dataframe(par, tf)
-            if df is not None and len(df) and int(df.iloc[-1].get("enter_long", 0) or 0) == 1:
+            if df is not None and len(df) and _es_uno(df.iloc[-1].get("enter_long")):
                 cumplen.append(par.split("/")[0])
         nombres = ", ".join(p.split("/")[0] for p in pares)
         if cumplen:
