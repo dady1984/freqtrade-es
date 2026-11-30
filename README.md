@@ -39,3 +39,19 @@ se tocan. Una vez que usás `/actualizar`, no hagas `git pull` en la Pi (los arc
 si alguna vez hace falta: `git -C ~/trading/user_data/freqtrade-es fetch && git -C ~/trading/user_data/freqtrade-es reset --hard origin/main`.
 
 Para volver al inglés: borrar la línea `entrypoint` y `docker compose up -d`.
+
+## Informe semanal (Claude → Telegram)
+
+`espanol/informe_semanal.py` corre en la Pi (no en el contenedor), con cron los domingos a las 21:30:
+
+1. Pide los datos al contenedor con `espanol/informe_datos.py`, que **solo lee** la base de datos de operaciones,
+   la configuración (sin token ni claves) y los precios públicos de Binance.
+2. Claude los explica en castellano simple. Corre sin herramientas ni conectores, en una carpeta vacía,
+   y solo recibe esos datos: no puede comprar, vender ni tocar nada.
+3. Si Claude escribe un número que no está en los datos, o falla, se manda un resumen armado por código.
+4. Se manda al mismo chat de Telegram y se guarda en `user_data/informes/semanal/`.
+
+```
+python3 ~/trading/user_data/freqtrade-es/espanol/informe_semanal.py --probar      # solo en pantalla
+python3 ~/trading/user_data/freqtrade-es/espanol/informe_semanal.py               # lo manda
+```
