@@ -18,11 +18,13 @@ Probado con Freqtrade 2026.10.
 - `espanol/probar.py`: prueba con el código real de Freqtrade, sin Telegram ni exchange.
 
 ## Instalación (Pi, carpeta ~/trading)
-1. Copiar la carpeta `espanol` a `~/trading/user_data/espanol`.
+1. `git clone https://github.com/dady1984/freqtrade-es ~/trading/user_data/freqtrade-es`
 2. En `~/trading/docker-compose.yml`, dentro de `freqtrade:`, agregar:
-   `entrypoint: ["python3", "/freqtrade/user_data/espanol/iniciar.py"]`
-3. Probar: `docker compose run --rm --entrypoint python3 freqtrade /freqtrade/user_data/espanol/probar.py`
+   `entrypoint: ["python3", "/freqtrade/user_data/freqtrade-es/espanol/iniciar.py"]`
+3. Probar: `docker compose run --rm --entrypoint python3 freqtrade /freqtrade/user_data/freqtrade-es/espanol/probar.py`
 4. Aplicar: `docker compose up -d` y mirar `docker compose logs --tail 20 freqtrade`
    (tiene que decir `[espanol] Telegram en español activado`).
+
+Actualizar la traducción: `git -C ~/trading/user_data/freqtrade-es pull && cd ~/trading && docker compose restart`
 
 Para volver al inglés: borrar la línea `entrypoint` y `docker compose up -d`.

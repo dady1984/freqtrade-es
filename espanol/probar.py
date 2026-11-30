@@ -1,5 +1,5 @@
 """Prueba la traducción con el código real de Freqtrade, sin Telegram ni exchange (no manda nada).
-En la Pi: docker compose run --rm --entrypoint python3 freqtrade /freqtrade/user_data/espanol/probar.py"""
+En la Pi: docker compose run --rm --entrypoint python3 freqtrade /freqtrade/user_data/freqtrade-es/espanol/probar.py"""
 import asyncio, sys, types
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parche; parche.aplicar()

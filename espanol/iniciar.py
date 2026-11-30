@@ -1,6 +1,6 @@
 """Arranca Freqtrade con Telegram en español.
 
-En docker-compose.yml:  entrypoint: ["python3", "/freqtrade/user_data/espanol/iniciar.py"]
+En docker-compose.yml:  entrypoint: ["python3", "/freqtrade/user_data/freqtrade-es/espanol/iniciar.py"]
 (el resto del comando queda igual: trade --config ... --strategy ...)
 Si el parche no se puede aplicar, Freqtrade arranca igual, en inglés.
 """
