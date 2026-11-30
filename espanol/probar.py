@@ -65,4 +65,21 @@ async def main():
     w = parche._con_argumentos(fake); ctx = types.SimpleNamespace(args=["tabla"]); await w(upd, ctx); print("args traducidos:", llamado)
 asyncio.run(main())
 for e in enviados: print("────\n" + e)
+
+# estoy vivo: el enganche y el mensaje diario (sin mandar nada)
+import salud, pandas as pd
+from freqtrade.freqtradebot import FreqtradeBot
+salud.aplicar()
+assert getattr(FreqtradeBot.process, "_salud_es", False), "no se pudo enganchar el estoy vivo"
+falso = MagicMock()
+falso.active_pair_whitelist = ["BTC/USDT", "SOL/USDT"]
+falso.strategy.timeframe = "1d"
+falso.dataprovider.get_analyzed_dataframe.side_effect = lambda par, tf: (
+    pd.DataFrame({"enter_long": [0, 1 if par == "SOL/USDT" else 0]}), now_)
+falso.config = {"dry_run": True, "stake_currency": "USDT"}
+now_ = datetime.now(timezone.utc)
+latido = salud.mensaje_latido(falso, datetime.now(salud.ARGENTINA))
+print("────\n" + latido)
+assert "Sigo vivo" in latido and "cumplen la regla de compra SOL" in latido and "Operaciones abiertas: 0" in latido, latido
+
 print("\nOK: la traducción funciona con esta versión de Freqtrade")

@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .anterior/
 .version_instalada
+.ultimo_latido

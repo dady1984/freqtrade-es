@@ -18,6 +18,7 @@ Probado con Freqtrade 2026.10.
 - `estrategias/TendenciaDiaria.py`: seguir la tendencia larga en velas diarias (variantes Rapida 20/50, Intermedia 30/100, Clasica 50/200).
 - `estrategias/TendenciaRSI.py`: estrategia propia (compra retrocesos dentro de una tendencia alcista, 1h).
 - `espanol/mantenimiento.py`: /actualizar, /revertir y /reiniciar.
+- `espanol/salud.py`: estoy vivo (latido diario 21:15 por Telegram y healthchecks.io).
 - `espanol/probar.py`: prueba con el código real de Freqtrade, sin Telegram ni exchange.
 
 ## Instalación (Pi, carpeta ~/trading)
@@ -55,3 +56,14 @@ Para volver al inglés: borrar la línea `entrypoint` y `docker compose up -d`.
 python3 ~/trading/user_data/freqtrade-es/espanol/informe_semanal.py --probar      # solo en pantalla
 python3 ~/trading/user_data/freqtrade-es/espanol/informe_semanal.py               # lo manda
 ```
+
+## Estoy vivo
+
+`espanol/salud.py` (se activa solo al arrancar):
+
+- **Latido diario por Telegram** a las 21:15 (Argentina), después del cierre de la vela: "🩺 Sigo vivo" con
+  qué monedas cumplen la regla de compra, operaciones abiertas y ganancia cerrada.
+  Para apagarlo: `touch ~/trading/user_data/sin_latido_diario`.
+- **healthchecks.io** (opcional): cada 2 minutos avisa que Freqtrade sigue procesando. Si la Pi se apaga, se queda
+  sin internet, el bot se cuelga o queda detenido más de 10 minutos, te avisa healthchecks.io.
+  Se activa con `echo 'https://hc-ping.com/...' > ~/trading/user_data/healthcheck_url.txt` (sin reiniciar).
